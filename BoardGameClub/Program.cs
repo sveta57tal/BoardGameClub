@@ -2,14 +2,15 @@
 using BoardGameClub.Services;
 
 // BoardGameClub — курсовая работа «Клуб настольных игр»
-// Шаг 5: поиск игр по характеристикам
+// Шаг 6: встречи и регистрация участников
 // Работу выполнили: Талаева и Хрустель, группа 2121у
 // Program — консольное приложение клуба. Здесь только меню, ввод и вывод.
 // Хранение данных — в моделях (папка Models), операции над ними — в сервисах (папка Services).
 class Program
 {
-    // Коллекция игр клуба
+    // Сервисы клуба: коллекция игр и расписание встреч
     static GameLibrary library = new GameLibrary();
+    static MeetingService meetings = new MeetingService();
 
     // Точка входа
     static void Main()
@@ -36,6 +37,9 @@ class Program
                     case "1":
                         GamesMenu();
                         break;
+                    case "2":
+                        MeetingsMenu();
+                        break;
                     case "0":
                         Console.WriteLine("До встречи!");
                         return;
@@ -57,6 +61,7 @@ class Program
         Console.WriteLine();
         Console.WriteLine("-------------- МЕНЮ --------------");
         Console.WriteLine(" 1 - игры (коллекция и поиск)");
+        Console.WriteLine(" 2 - встречи (создание и участники)");
         Console.WriteLine(" 0 - выход");
         Console.Write("Выберите пункт: ");
     }
@@ -111,7 +116,7 @@ class Program
     }
 
     // ================= ПОИСК ИГР =================
-    // Подменю поиска: четыре способа найти игру (требование 3 курсовой)
+    // Подменю поиска: четыре способа найти игру
     static void SearchMenu()
     {
         while (true)
@@ -191,6 +196,91 @@ class Program
         PrintGames(found);
     }
 
+    // ================= ВСТРЕЧИ =================
+    // Подменю встреч: создание встречи и регистрация участников (требования 4-5)
+    static void MeetingsMenu()
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- Встречи ---");
+            Console.WriteLine(" 1 - создать встречу");
+            Console.WriteLine(" 2 - список встреч");
+            Console.WriteLine(" 3 - зарегистрировать участника");
+            Console.WriteLine(" 0 - назад");
+            Console.Write("Выберите пункт: ");
+            string? choice = Console.ReadLine();
+            if (choice == null)
+                choice = "";
+            choice = choice.Trim();
+            switch (choice)
+            {
+                case "1":
+                    CreateMeetingFlow();
+                    break;
+                case "2":
+                    PrintMeetings(meetings.GetAll());
+                    break;
+                case "3":
+                    RegisterParticipantFlow();
+                    break;
+                case "0":
+                    return;
+                default:
+                    Console.WriteLine("Такого пункта нет, попробуйте ещё раз.");
+                    break;
+            }
+        }
+    }
+
+    // Диалог создания встречи: выбираем игру из коллекции и вводим дату
+    static void CreateMeetingFlow()
+    {
+        Console.WriteLine("--- Новая встреча ---");
+        // Встреча без игры невозможна: проверяем, что коллекция не пуста
+        if (library.Count == 0)
+        {
+            Console.WriteLine("Сначала добавьте хотя бы одну игру (меню «Игры»).");
+            return;
+        }
+        // Показываем игры с номерами, чтобы выбрать по номеру
+        Console.WriteLine("Для какой игры встреча?");
+        List<BoardGame> games = library.GetAll();
+        PrintNumberedGames(games);
+        int gameNumber = ReadInt("Номер игры: ", 1, games.Count);
+        BoardGame game = games[gameNumber - 1];
+        // Дата вводится тремя числами; правильность даты проверит сервис
+        int day = ReadInt("День встречи (1-31): ", 1, 31);
+        int month = ReadInt("Месяц встречи (1-12): ", 1, 12);
+        int year = ReadInt("Год встречи (например, 2027): ", 2020, 2100);
+        GameMeeting meeting = meetings.Create(game, day, month, year);
+        Console.WriteLine("Встреча создана: " + meeting.GetInfo());
+    }
+
+    // Диалог регистрации участника: выбираем встречу и вводим имя игрока
+    static void RegisterParticipantFlow()
+    {
+        Console.WriteLine("--- Регистрация участника ---");
+        if (meetings.Count == 0)
+        {
+            Console.WriteLine("Сначала создайте хотя бы одну встречу.");
+            return;
+        }
+        Console.WriteLine("На какую встречу регистрируем?");
+        List<GameMeeting> all = meetings.GetAll();
+        PrintMeetings(all);
+        int meetingNumber = ReadInt("Номер встречи: ", 1, all.Count);
+        GameMeeting meeting = meetings.GetAt(meetingNumber - 1);
+        // Показываем встречу целиком: видно, кто уже записан
+        Console.WriteLine("Встреча: " + meeting.GetInfo());
+        string name = ReadNonEmptyString("Имя игрока: ");
+        bool added = meetings.RegisterParticipant(meeting, name);
+        if (added)
+            Console.WriteLine($"{name} зарегистрирован(а) на встречу.");
+        else
+            Console.WriteLine($"{name} уже был(а) зарегистрирован(а) на эту встречу — повторно нельзя.");
+    }
+
     // Спрашивает жанр: показывает список из перечисления Genre и просит число.
     // У Genre значения Strategy...Card идут по порядку, поэтому
     // (Genre)(number - 1) превращает число 1-5 обратно в жанр
@@ -220,6 +310,32 @@ class Program
         {
             string playersRange = $"{game.MinPlayers}-{game.MaxPlayers}";
             Console.WriteLine($"{Truncate(game.Name, 30),-30} {game.Genre,-14} {playersRange,-8} {game.DurationMinutes,-5}");
+        }
+    }
+
+    // Нумерованный список игр — чтобы выбрать игру для встречи по номеру
+    static void PrintNumberedGames(List<BoardGame> games)
+    {
+        for (int i = 0; i < games.Count; i++)
+        {
+            Console.WriteLine($" {i + 1} - {games[i].GetInfo()}");
+        }
+    }
+
+    // Нумерованный список встреч — чтобы выбрать встречу по номеру
+    static void PrintMeetings(List<GameMeeting> list)
+    {
+        if (list.Count == 0)
+        {
+            Console.WriteLine("Встреч пока нет.");
+            return;
+        }
+        Console.WriteLine($"{"№",-3} {"Дата",-12} {"Игра",-25} {"Жанр",-14} {"Участн.",-8}");
+        Console.WriteLine(new string('-', 66));
+        for (int i = 0; i < list.Count; i++)
+        {
+            GameMeeting m = list[i];
+            Console.WriteLine($"{i + 1,-3} {m.Date.ToString("dd.MM.yyyy"),-12} {Truncate(m.Game.Name, 25),-25} {m.Game.Genre,-14} {m.ParticipantsCount,-8}");
         }
     }
 
