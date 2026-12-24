@@ -2,16 +2,18 @@
 using BoardGameClub.Services;
 
 // BoardGameClub — курсовая работа «Клуб настольных игр»
-// Шаг 7: история сыгранных партий
+// Шаг 8: статистика популярности
 // Работу выполнили: Талаева и Хрустель, группа 2121у
 // Program — консольное приложение клуба. Здесь только меню, ввод и вывод.
 // Хранение данных — в моделях (папка Models), операции над ними — в сервисах (папка Services).
 class Program
 {
-    // Сервисы клуба: коллекция игр, расписание встреч и история партий
+    // Сервисы клуба: коллекция игр, расписание встреч, история партий
+    // и подсчёт статистики
     static GameLibrary library = new GameLibrary();
     static MeetingService meetings = new MeetingService();
     static SessionHistory history = new SessionHistory();
+    static StatisticsService stats = new StatisticsService();
 
     // Точка входа
     static void Main()
@@ -44,6 +46,9 @@ class Program
                     case "3":
                         HistoryMenu();
                         break;
+                    case "4":
+                        ShowStatisticsFlow();
+                        break;
                     case "0":
                         Console.WriteLine("До встречи!");
                         return;
@@ -67,6 +72,7 @@ class Program
         Console.WriteLine(" 1 - игры (коллекция и поиск)");
         Console.WriteLine(" 2 - встречи (создание и участники)");
         Console.WriteLine(" 3 - история партий");
+        Console.WriteLine(" 4 - статистика популярности");
         Console.WriteLine(" 0 - выход");
         Console.Write("Выберите пункт: ");
     }
@@ -287,7 +293,7 @@ class Program
     }
 
     // ================= ИСТОРИЯ ПАРТИЙ =================
-    // Подменю истории: запись состоявшейся партии и просмотр истории (требование 6)
+    // Подменю истории: запись состоявшейся партии и просмотр истории
     static void HistoryMenu()
     {
         while (true)
@@ -342,6 +348,54 @@ class Program
         // Здесь работает полиморфизм: session имеет тип PlayedSession,
         // поэтому вызовется её переопределённый GetInfo со своим форматом
         Console.WriteLine("Записано в историю: " + session.GetInfo());
+    }
+
+    // ================= СТАТИСТИКА =================
+    // Статистика популярности (требование 7): рейтинг игр и жанров по истории
+    static void ShowStatisticsFlow()
+    {
+        Console.WriteLine("--- Статистика популярности ---");
+        // Статистика считается по истории: без сыгранных партий считать нечего
+        if (history.Count == 0)
+        {
+            Console.WriteLine("Партий ещё не было, статистика пока пуста.");
+            Console.WriteLine("Сыграйте партию через меню «История партий» — и она появится здесь.");
+            return;
+        }
+        // Берём данные из других сервисов и передаём их StatisticsService
+        List<BoardGame> games = library.GetAll();
+        List<PlayedSession> sessions = history.GetAll();
+
+        Console.WriteLine();
+        Console.WriteLine($"Сыграно партий всего: {history.Count}");
+
+        // Рейтинг игр по числу сыгранных партий
+        List<GameStat> rating = stats.GameRating(games, sessions);
+        Console.WriteLine("Рейтинг игр:");
+        Console.WriteLine($"{"Место",-6} {"Игра",-25} {"Жанр",-14} {"Партий",-7}");
+        Console.WriteLine(new string('-', 55));
+        for (int i = 0; i < rating.Count; i++)
+        {
+            GameStat row = rating[i];
+            Console.WriteLine($"{i + 1,-6} {Truncate(row.Game.Name, 25),-25} {row.Game.Genre,-14} {row.Count,-7}");
+        }
+
+        // Популярность жанров
+        Console.WriteLine();
+        Console.WriteLine("Партий по жанрам:");
+        int[] genreCounts = stats.GenreCounts(sessions);
+        for (int i = 0; i < genreCounts.Length; i++)
+        {
+            Genre genre = (Genre)i;
+            Console.WriteLine($" {genre,-14} {genreCounts[i]}");
+        }
+
+        // Итоги
+        GameStat top = stats.MostPopularGame(games, sessions);
+        Genre topGenre = stats.MostPopularGenre(sessions);
+        Console.WriteLine();
+        Console.WriteLine($"Самая популярная игра: {top.Game.Name} ({top.Count} партий)");
+        Console.WriteLine($"Самый популярный жанр: {topGenre}");
     }
 
     // Спрашивает жанр: показывает список из перечисления Genre и просит число.
