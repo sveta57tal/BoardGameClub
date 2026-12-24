@@ -2,14 +2,13 @@
 using BoardGameClub.Services;
 
 // BoardGameClub — курсовая работа «Клуб настольных игр»
-// Этап «Сервисы» (шаг 4): коллекция игр и меню «Игры»
+// Шаг 5: поиск игр по характеристикам
 // Работу выполнили: Талаева и Хрустель, группа 2121у
-
 // Program — консольное приложение клуба. Здесь только меню, ввод и вывод.
 // Хранение данных — в моделях (папка Models), операции над ними — в сервисах (папка Services).
 class Program
 {
-    // Коллекция игр клуба — единственный сервис, пока он один
+    // Коллекция игр клуба
     static GameLibrary library = new GameLibrary();
 
     // Точка входа
@@ -17,7 +16,6 @@ class Program
     {
         // Чтобы русские буквы правильно выводились в консоли
         Console.OutputEncoding = System.Text.Encoding.UTF8;
-
         Console.WriteLine("=== КЛУБ НАСТОЛЬНЫХ ИГР ===");
 
         // Бесконечный цикл главного меню, пока не введут 0
@@ -25,7 +23,6 @@ class Program
         {
             PrintMainMenu();
             string? choice = Console.ReadLine();
-
             if (choice == null)
                 choice = "";
             choice = choice.Trim();
@@ -65,7 +62,6 @@ class Program
     }
 
     // ================= ИГРЫ =================
-
     static void GamesMenu()
     {
         while (true)
@@ -74,15 +70,13 @@ class Program
             Console.WriteLine("--- Игры ---");
             Console.WriteLine(" 1 - добавить игру");
             Console.WriteLine(" 2 - список всех игр");
+            Console.WriteLine(" 3 - поиск игр");
             Console.WriteLine(" 0 - назад");
             Console.Write("Выберите пункт: ");
-
             string? choice = Console.ReadLine();
-
             if (choice == null)
                 choice = "";
             choice = choice.Trim();
-
             switch (choice)
             {
                 case "1":
@@ -90,6 +84,9 @@ class Program
                     break;
                 case "2":
                     PrintGames(library.GetAll());
+                    break;
+                case "3":
+                    SearchMenu();
                     break;
                 case "0":
                     return;
@@ -109,9 +106,89 @@ class Program
         int minPlayers = ReadInt("Минимальное число игроков: ", 1, 20);
         int maxPlayers = ReadInt($"Максимальное число игроков (не меньше {minPlayers}): ", minPlayers, 20);
         int duration = ReadInt("Средняя длительность партии в минутах: ", 5, 600);
-
         BoardGame game = library.Add(name, genre, minPlayers, maxPlayers, duration);
         Console.WriteLine("Добавлена игра: " + game.GetInfo());
+    }
+
+    // ================= ПОИСК ИГР =================
+    // Подменю поиска: четыре способа найти игру (требование 3 курсовой)
+    static void SearchMenu()
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- Поиск игр ---");
+            Console.WriteLine(" 1 - по названию");
+            Console.WriteLine(" 2 - по жанру");
+            Console.WriteLine(" 3 - по числу игроков");
+            Console.WriteLine(" 4 - по длительности");
+            Console.WriteLine(" 0 - назад");
+            Console.Write("Выберите пункт: ");
+            string? choice = Console.ReadLine();
+            if (choice == null)
+                choice = "";
+            choice = choice.Trim();
+            switch (choice)
+            {
+                case "1":
+                    SearchByNameFlow();
+                    break;
+                case "2":
+                    SearchByGenreFlow();
+                    break;
+                case "3":
+                    SearchByPlayersFlow();
+                    break;
+                case "4":
+                    SearchByDurationFlow();
+                    break;
+                case "0":
+                    return;
+                default:
+                    Console.WriteLine("Такого пункта нет, попробуйте ещё раз.");
+                    break;
+            }
+        }
+    }
+
+    // Поиск по названию: читаем текст и передаём его сервису
+    static void SearchByNameFlow()
+    {
+        Console.WriteLine("--- Поиск по названию ---");
+        string text = ReadNonEmptyString("Часть названия: ");
+        List<BoardGame> found = library.SearchByName(text);
+        Console.WriteLine($"Найдено игр: {found.Count}");
+        PrintGames(found);
+    }
+
+    // Поиск по жанру: используем уже готовое чтение жанра ReadGenre()
+    static void SearchByGenreFlow()
+    {
+        Console.WriteLine("--- Поиск по жанру ---");
+        Genre genre = ReadGenre();
+        List<BoardGame> found = library.SearchByGenre(genre);
+        Console.WriteLine($"Найдено игр: {found.Count}");
+        PrintGames(found);
+    }
+
+    // Поиск по числу игроков
+    static void SearchByPlayersFlow()
+    {
+        Console.WriteLine("--- Поиск по числу игроков ---");
+        int playerCount = ReadInt("Сколько человек будет играть: ", 1, 20);
+        List<BoardGame> found = library.SearchByPlayers(playerCount);
+        Console.WriteLine($"Игры для {playerCount} игроков (найдено: {found.Count}):");
+        PrintGames(found);
+    }
+
+    // Поиск по длительности
+    static void SearchByDurationFlow()
+    {
+        Console.WriteLine("--- Поиск по длительности ---");
+        int maxDuration = ReadInt("Сколько минут есть на партию: ", 5, 600);
+        List<BoardGame> found = library.SearchByDuration(maxDuration);
+        Console.WriteLine($"Игры не длиннее {maxDuration} минут (найдено: {found.Count}):");
+        PrintGames(found);
     }
 
     // Спрашивает жанр: показывает список из перечисления Genre и просит число.
@@ -125,7 +202,6 @@ class Program
         Console.WriteLine(" 3 - Cooperative (кооперативная)");
         Console.WriteLine(" 4 - Party (вечериночная)");
         Console.WriteLine(" 5 - Card (карточная)");
-
         int number = ReadInt("Выберите жанр (1-5): ", 1, 5);
         return (Genre)(number - 1);
     }
@@ -138,10 +214,8 @@ class Program
             Console.WriteLine("Игры не найдены.");
             return;
         }
-
         Console.WriteLine($"{"Название",-30} {"Жанр",-14} {"Игроки",-8} {"Мин",-5}");
         Console.WriteLine(new string('-', 60));
-
         foreach (BoardGame game in games)
         {
             string playersRange = $"{game.MinPlayers}-{game.MaxPlayers}";
@@ -152,7 +226,6 @@ class Program
     // ================= ВВОД С ПРОВЕРКОЙ =================
     // Пока пользователь не введёт корректное значение, вопрос повторяется:
     // программа не «падает» на неправильном вводе
-
     // Читает непустую строку
     static string ReadNonEmptyString(string prompt)
     {
@@ -160,14 +233,11 @@ class Program
         {
             Console.Write(prompt);
             string? input = Console.ReadLine();
-
             if (input == null)
                 input = "";
             input = input.Trim();
-
             if (input != "")
                 return input;
-
             Console.WriteLine("  Значение не может быть пустым, попробуйте ещё раз.");
         }
     }
@@ -179,16 +249,12 @@ class Program
         {
             Console.Write(prompt);
             string? input = Console.ReadLine();
-
             if (input == null)
                 input = "";
             input = input.Trim();
-
             int value;
-
             if (int.TryParse(input, out value) && value >= min && value <= max)
                 return value;
-
             Console.WriteLine($"  Введите целое число от {min} до {max}.");
         }
     }
@@ -198,7 +264,6 @@ class Program
     {
         if (text.Length <= maxLength)
             return text;
-
         return text.Substring(0, maxLength - 3) + "...";
     }
 }
