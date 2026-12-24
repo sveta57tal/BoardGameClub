@@ -2,15 +2,16 @@
 using BoardGameClub.Services;
 
 // BoardGameClub — курсовая работа «Клуб настольных игр»
-// Шаг 6: встречи и регистрация участников
+// Шаг 7: история сыгранных партий
 // Работу выполнили: Талаева и Хрустель, группа 2121у
 // Program — консольное приложение клуба. Здесь только меню, ввод и вывод.
 // Хранение данных — в моделях (папка Models), операции над ними — в сервисах (папка Services).
 class Program
 {
-    // Сервисы клуба: коллекция игр и расписание встреч
+    // Сервисы клуба: коллекция игр, расписание встреч и история партий
     static GameLibrary library = new GameLibrary();
     static MeetingService meetings = new MeetingService();
+    static SessionHistory history = new SessionHistory();
 
     // Точка входа
     static void Main()
@@ -40,6 +41,9 @@ class Program
                     case "2":
                         MeetingsMenu();
                         break;
+                    case "3":
+                        HistoryMenu();
+                        break;
                     case "0":
                         Console.WriteLine("До встречи!");
                         return;
@@ -62,6 +66,7 @@ class Program
         Console.WriteLine("-------------- МЕНЮ --------------");
         Console.WriteLine(" 1 - игры (коллекция и поиск)");
         Console.WriteLine(" 2 - встречи (создание и участники)");
+        Console.WriteLine(" 3 - история партий");
         Console.WriteLine(" 0 - выход");
         Console.Write("Выберите пункт: ");
     }
@@ -197,7 +202,7 @@ class Program
     }
 
     // ================= ВСТРЕЧИ =================
-    // Подменю встреч: создание встречи и регистрация участников (требования 4-5)
+    // Подменю встреч: создание встречи и регистрация участников
     static void MeetingsMenu()
     {
         while (true)
@@ -281,6 +286,64 @@ class Program
             Console.WriteLine($"{name} уже был(а) зарегистрирован(а) на эту встречу — повторно нельзя.");
     }
 
+    // ================= ИСТОРИЯ ПАРТИЙ =================
+    // Подменю истории: запись состоявшейся партии и просмотр истории (требование 6)
+    static void HistoryMenu()
+    {
+        while (true)
+        {
+            Console.WriteLine();
+            Console.WriteLine("--- История партий ---");
+            Console.WriteLine(" 1 - записать сыгранную партию");
+            Console.WriteLine(" 2 - вся история");
+            Console.WriteLine(" 0 - назад");
+            Console.Write("Выберите пункт: ");
+            string? choice = Console.ReadLine();
+            if (choice == null)
+                choice = "";
+            choice = choice.Trim();
+            switch (choice)
+            {
+                case "1":
+                    RecordSessionFlow();
+                    break;
+                case "2":
+                    PrintSessions(history.GetAll());
+                    break;
+                case "0":
+                    return;
+                default:
+                    Console.WriteLine("Такого пункта нет, попробуйте ещё раз.");
+                    break;
+            }
+        }
+    }
+
+    // Диалог записи партии: выбираем состоявшуюся встречу и вводим результат.
+    // Встреча при этом уходит из расписания — одна встреча = одна запись в истории
+    static void RecordSessionFlow()
+    {
+        Console.WriteLine("--- Сыгранная партия ---");
+        if (meetings.Count == 0)
+        {
+            Console.WriteLine("Расписание пусто: сначала создайте встречу (меню «Встречи»).");
+            return;
+        }
+        Console.WriteLine("Какая встреча состоялась?");
+        List<GameMeeting> all = meetings.GetAll();
+        PrintMeetings(all);
+        int meetingNumber = ReadInt("Номер встречи: ", 1, all.Count);
+        // RemoveAt убирает встречу из расписания и отдаёт её нам:
+        // дальше она «переедет» в историю
+        GameMeeting meeting = meetings.RemoveAt(meetingNumber - 1);
+        Console.WriteLine("Встреча: " + meeting.GetInfo());
+        string result = ReadNonEmptyString("Результат партии (например, «Победила Маша»): ");
+        PlayedSession session = history.AddFromMeeting(meeting, result);
+        // Здесь работает полиморфизм: session имеет тип PlayedSession,
+        // поэтому вызовется её переопределённый GetInfo со своим форматом
+        Console.WriteLine("Записано в историю: " + session.GetInfo());
+    }
+
     // Спрашивает жанр: показывает список из перечисления Genre и просит число.
     // У Genre значения Strategy...Card идут по порядку, поэтому
     // (Genre)(number - 1) превращает число 1-5 обратно в жанр
@@ -336,6 +399,23 @@ class Program
         {
             GameMeeting m = list[i];
             Console.WriteLine($"{i + 1,-3} {m.Date.ToString("dd.MM.yyyy"),-12} {Truncate(m.Game.Name, 25),-25} {m.Game.Genre,-14} {m.ParticipantsCount,-8}");
+        }
+    }
+
+    // Таблица истории: сыгранные партии
+    static void PrintSessions(List<PlayedSession> list)
+    {
+        if (list.Count == 0)
+        {
+            Console.WriteLine("История пока пуста: ни одной партии не сыграно.");
+            return;
+        }
+        Console.WriteLine($"{"№",-3} {"Дата",-12} {"Игра",-25} {"Результат",-25} {"Участн.",-8}");
+        Console.WriteLine(new string('-', 77));
+        for (int i = 0; i < list.Count; i++)
+        {
+            PlayedSession s = list[i];
+            Console.WriteLine($"{i + 1,-3} {s.Date.ToString("dd.MM.yyyy"),-12} {Truncate(s.Game.Name, 25),-25} {Truncate(s.Result, 25),-25} {s.ParticipantsCount,-8}");
         }
     }
 

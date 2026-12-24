@@ -2,9 +2,10 @@
 
 namespace BoardGameClub.Services
 {
-    // MeetingService — сервис игровых встреч клуба (шаг 6).
+    // MeetingService — сервис игровых встреч клуба (шаги 6-7).
     // Хранит список всех запланированных встреч и операции над ним:
-    // создание встречи и регистрация участников.
+    // создание встречи, регистрация участников и «завершение» встречи,
+    // когда она уходит в историю.
     // Встречи хранятся отдельно от игр: у клуба две «базы» —
     // коллекция игр (GameLibrary) и расписание встреч (MeetingService).
     public class MeetingService
@@ -54,6 +55,19 @@ namespace BoardGameClub.Services
             if (index < 0 || index >= _meetings.Count)
                 throw new InvalidOperationException("Встречи с таким номером нет.");
             return _meetings[index];
+        }
+
+        // Убирает встречу из расписания и ВОЗВРАЩАЕТ её (шаг 7).
+        // Вызывается, когда встреча состоялась: Program передаст её
+        // в SessionHistory, и встреча «переедет» из расписания в историю.
+        // Сначала запоминаем ссылку на встречу, потом удаляем из списка
+        public GameMeeting RemoveAt(int index)
+        {
+            if (index < 0 || index >= _meetings.Count)
+                throw new InvalidOperationException("Встречи с таким номером нет.");
+            GameMeeting meeting = _meetings[index];
+            _meetings.RemoveAt(index);
+            return meeting;
         }
 
         // Регистрирует игрока на встречу по имени.
